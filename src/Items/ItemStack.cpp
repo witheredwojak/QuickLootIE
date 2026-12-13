@@ -554,9 +554,11 @@ namespace QuickLoot::Items
 			return EnchantmentType::kNone;
 		}
 
-		if (enchantment->HasKeyword(magicDisallowEnchanting)) {
-			return EnchantmentType::kCannotDisenchant;
-		}
++		const auto itemKeywords = skyrim_cast<RE::BGSKeywordForm*>(_object);
++		if ((itemKeywords && itemKeywords->HasKeyword(magicDisallowEnchanting)) ||
++			enchantment->HasKeyword(magicDisallowEnchanting)) {
+ 			return EnchantmentType::kCannotDisenchant;
+ 		}
 
 		if (enchantment->formFlags & RE::TESForm::RecordFlags::kKnown) {
 			return EnchantmentType::kKnown;
