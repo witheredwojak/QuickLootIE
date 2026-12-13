@@ -537,48 +537,62 @@ namespace QuickLoot::Items
 
 	EnchantmentType ItemStack::GetEnchantmentType() const
 	{
+		// Mirrors moreHUDSE's CAHZTarget::GetIsKnownEnchantment
 		// https://github.com/ahzaab/moreHUDSE/blob/0b6995a8628cec786f822d2e177eae46dcee0569/src/AHZTarget.cpp#L185
 
 		static const auto magicDisallowEnchanting = KnownForms::MagicDisallowEnchanting.LookupForm<RE::BGSKeyword>();
 
 		const auto enchantable = skyrim_cast<RE::TESEnchantableForm*>(_object);
 		auto enchantment = enchantable ? enchantable->formEnchanting : nullptr;
+		bool wasExtra = false;
 
 		if (const auto reference = _dropRef.get()) {
 			if (const auto extraEnchantment = reference->extraList.GetByType<RE::ExtraEnchantment>()) {
+				wasExtra = true;
 				enchantment = extraEnchantment->enchantment;
 			}
 		}
 
-		if (!enchantment) {
-			return EnchantmentType::kNone;
-		}
+		auto result = EnchantmentType::kNone;
 
-		if (const auto weapon = skyrim_cast<RE::TESObjectWEAP*>(_object); weapon && weapon->IsStaff()) {
-			return EnchantmentType::kCannotDisenchant;
-		}
-		
-		const auto itemKeywords = skyrim_cast<RE::BGSKeywordForm*>(_object);
-		if ((itemKeywords && itemKeywords->HasKeyword(magicDisallowEnchanting)) ||
-			enchantment->HasKeyword(magicDisallowEnchanting)) {
-			return EnchantmentType::kCannotDisenchant;
-		}
+		if (enchantment) {
+			// Enchanted, but the player may not know the enchantment (shown as the plain icon).
+			result = EnchantmentType::kUnknown;
 
-		if (enchantment->formFlags & RE::TESForm::RecordFlags::kKnown) {
-			return EnchantmentType::kKnown;
-		}
-
-		if (const auto baseEnchantment = enchantment->data.baseEnchantment) {
-			if (baseEnchantment->HasKeyword(magicDisallowEnchanting)) {
+			if (enchantment->formFlags & RE::TESForm::RecordFlags::kKnown) {
+				return enchantment->HasKeyword(magicDisallowEnchanting) ? EnchantmentType::kCannotDisenchant : EnchantmentType::kKnown;
+			}
+			if (enchantment->HasKeyword(magicDisallowEnchanting)) {
 				return EnchantmentType::kCannotDisenchant;
 			}
 
-			if (baseEnchantment->formFlags & RE::TESForm::RecordFlags::kKnown) {
+			if (const auto baseEnchantment = enchantment->data.baseEnchantment) {
+				if (baseEnchantment->formFlags & RE::TESForm::RecordFlags::kKnown) {
+					return baseEnchantment->HasKeyword(magicDisallowEnchanting) ? EnchantmentType::kCannotDisenchant : EnchantmentType::kKnown;
+				}
+				if (baseEnchantment->HasKeyword(magicDisallowEnchanting)) {
+					return EnchantmentType::kCannotDisenchant;
+				}
+			}
+
+			// An enchantment stored on the reference itself is assumed to be player-made, so it counts as known.
+			if (wasExtra) {
 				return EnchantmentType::kKnown;
+			}
+
+			// Last resort: the keyword on the item record itself.
+			const auto itemKeywords = skyrim_cast<RE::BGSKeywordForm*>(_object);
+			if (itemKeywords && itemKeywords->HasKeyword(magicDisallowEnchanting)) {
+				return EnchantmentType::kCannotDisenchant;
+			}
+
+			// moreHUD draws nothing for staves with an unknown enchantment, so skip the plain icon for them too.
+			if (const auto weapon = skyrim_cast<RE::TESObjectWEAP*>(_object); weapon && weapon->IsStaff()) {
+				return EnchantmentType::kNone;
 			}
 		}
 
-		return EnchantmentType::kUnknown;
+		return result;
 	}
 
 	// Native calls
