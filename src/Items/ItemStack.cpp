@@ -554,6 +554,10 @@ namespace QuickLoot::Items
 			return EnchantmentType::kNone;
 		}
 
+		if (const auto weapon = skyrim_cast<RE::TESObjectWEAP*>(_object); weapon && weapon->IsStaff()) {
+			return EnchantmentType::kCannotDisenchant;
+		}
+		
 		const auto itemKeywords = skyrim_cast<RE::BGSKeywordForm*>(_object);
 		if ((itemKeywords && itemKeywords->HasKeyword(magicDisallowEnchanting)) ||
 			enchantment->HasKeyword(magicDisallowEnchanting)) {
