@@ -556,7 +556,6 @@ namespace QuickLoot::Items
 		auto result = EnchantmentType::kNone;
 
 		if (enchantment) {
-			// Enchanted, but the player may not know the enchantment (shown as the plain icon).
 			result = EnchantmentType::kUnknown;
 
 			if (enchantment->formFlags & RE::TESForm::RecordFlags::kKnown) {
@@ -574,19 +573,23 @@ namespace QuickLoot::Items
 					return EnchantmentType::kCannotDisenchant;
 				}
 			}
+		}
 
-			// An enchantment stored on the reference itself is assumed to be player-made, so it counts as known.
-			if (wasExtra) {
-				return EnchantmentType::kKnown;
-			}
+		// An enchantment stored on the reference itself is assumed to be player-made.
+		if (wasExtra) {
+			return EnchantmentType::kKnown;
+		}
 
-			// Last resort: the keyword on the item record itself.
+		// Item-level keyword, checked even when the item has no enchantment (like moreHUD).
+		if (enchantable) {
 			const auto itemKeywords = skyrim_cast<RE::BGSKeywordForm*>(_object);
 			if (itemKeywords && itemKeywords->HasKeyword(magicDisallowEnchanting)) {
 				return EnchantmentType::kCannotDisenchant;
 			}
+		}
 
-			// moreHUD draws nothing for staves with an unknown enchantment, so skip the plain icon for them too.
+		// moreHUD draws nothing for staves with an unknown enchantment.
+		if (result == EnchantmentType::kUnknown) {
 			if (const auto weapon = skyrim_cast<RE::TESObjectWEAP*>(_object); weapon && weapon->IsStaff()) {
 				return EnchantmentType::kNone;
 			}
